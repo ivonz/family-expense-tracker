@@ -2,17 +2,26 @@ import { useState, useMemo } from "react";
 import { MOCK_EXPENSES, MOCK_MEMBERS } from "./lib/mockData";
 import { calculateMonthlyBalance } from "./lib/balance";
 import { BalanceCards } from "./features/dashboard/components/BalanceCards";
+import { ExpenseForm } from "./features/expenses/components/ExpenseForm";
 import { ExpenseList } from "./features/expenses/components/ExpenseList";
 import type { Expense } from "./types/finance";
 
 export function App() {
   const [expenses, setExpenses] = useState<Expense[]>(MOCK_EXPENSES);
 
-  // useMemo evita recalcular el balance si la lista de gastos no ha cambiado
   const summary = useMemo(
     () => calculateMonthlyBalance(expenses, MOCK_MEMBERS),
     [expenses],
   );
+
+  const handleAddExpense = (newExpenseData: Omit<Expense, "id">) => {
+    const newExpense: Expense = {
+      ...newExpenseData,
+      id: crypto.randomUUID(), // Genera un ID único nativo del navegador
+    };
+    // Añadimos el nuevo gasto al principio de la lista
+    setExpenses((prev) => [newExpense, ...prev]);
+  };
 
   const handleDeleteExpense = (id: string) => {
     setExpenses((prev) => prev.filter((expense) => expense.id !== id));
@@ -20,7 +29,6 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Barra superior */}
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
           <div>
@@ -32,9 +40,9 @@ export function App() {
         </div>
       </header>
 
-      {/* Contenido principal */}
       <main className="max-w-4xl mx-auto px-4 py-8">
         <BalanceCards summary={summary} />
+        <ExpenseForm members={MOCK_MEMBERS} onAddExpense={handleAddExpense} />
         <ExpenseList
           expenses={expenses}
           members={MOCK_MEMBERS}
