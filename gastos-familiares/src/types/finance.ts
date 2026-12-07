@@ -28,3 +28,10 @@ export interface Expense {
    */
   shares: Record<string, number>;
 }
+
+export interface MonthlyIncome {
+  id: string;
+  profileId: string;
+  month: string; // Formato "YYYY-MM"
+  amount: number;
+}

@@ -5,16 +5,23 @@ import { supabase } from "./config/supabase";
 import { calculateMonthlyBalance } from "./lib/balance";
 import { AuthScreen } from "./features/auth/components/AuthScreen";
 import { BalanceCards } from "./features/dashboard/components/BalanceCards";
+import { MonthlyBudgetCard } from "./features/dashboard/components/MonthlyBudgetCard";
+import { CategoryBreakdown } from "./features/dashboard/components/CategoryBreakdown";
 import { ExpenseForm } from "./features/expenses/components/ExpenseForm";
 import { ExpenseFilters } from "./features/expenses/components/ExpenseFilters";
 import { ExpenseList } from "./features/expenses/components/ExpenseList";
-import type { Category, Expense, Member } from "./types/finance";
+import type { Category, Expense, Member, MonthlyIncome } from "./types/finance";
+
+function getPreviousMonth(monthStr: string): string {
+  const [year, month] = monthStr.split("-").map(Number);
+  const date = new Date(year, month - 2, 1);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
 
-  // Datos reales desde Supabase
   const [household, setHousehold] = useState<{
     id: string;
     name: string;
@@ -22,9 +29,9 @@ export function App() {
   } | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [incomes, setIncomes] = useState<MonthlyIncome[]>([]);
   const [copiedCode, setCopiedCode] = useState(false);
 
-  // Filtros
   const [selectedMonth, setSelectedMonth] = useState(() =>
     new Date().toISOString().slice(0, 7),
   );
@@ -32,7 +39,6 @@ export function App() {
     "all",
   );
 
-  // 1. Escuchar estado de sesión
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
@@ -48,12 +54,10 @@ export function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // 2. Cargar datos del hogar, miembros y gastos cuando haya sesión
   useEffect(() => {
     if (!session?.user) return;
 
     async function loadHouseholdData() {
-      // Obtener perfil del usuario actual
       const { data: profile } = await supabase
         .from("profiles")
         .select("household_id")
@@ -62,8 +66,7 @@ export function App() {
 
       if (!profile?.household_id) return;
 
-      // Cargar datos del hogar, miembros y gastos en paralelo
-      const [hhRes, membersRes, expensesRes] = await Promise.all([
+      const [hhRes, membersRes, expensesRes, incomesRes] = await Promise.all([
         supabase
           .from("households")
           .select("*")
@@ -79,13 +82,16 @@ export function App() {
           .eq("household_id", profile.household_id)
           .order("date", { ascending: false })
           .order("created_at", { ascending: false }),
+        supabase
+          .from("monthly_incomes")
+          .select("*")
+          .eq("household_id", profile.household_id),
       ]);
 
       if (hhRes.data) setHousehold(hhRes.data);
       if (membersRes.data) setMembers(membersRes.data);
       if (expensesRes.data) {
-        // Mapeamos de snake_case (PostgreSQL) a camelCase (TypeScript)
-        const formatted: Expense[] = expensesRes.data.map((row) => ({
+        const formattedExpenses: Expense[] = expensesRes.data.map((row) => ({
           id: row.id,
           title: row.title,
           amount: Number(row.amount),
@@ -95,7 +101,18 @@ export function App() {
           splitType: row.split_type,
           shares: row.shares,
         }));
-        setExpenses(formatted);
+        setExpenses(formattedExpenses);
+      }
+      if (incomesRes.data) {
+        const formattedIncomes: MonthlyIncome[] = incomesRes.data.map(
+          (row) => ({
+            id: row.id,
+            profileId: row.profile_id,
+            month: row.month,
+            amount: Number(row.amount),
+          }),
+        );
+        setIncomes(formattedIncomes);
       }
     }
 
@@ -126,6 +143,66 @@ export function App() {
       year: "numeric",
     }).format(date);
   }, [selectedMonth]);
+
+  const handleSaveIncome = async (
+    profileId: string,
+    month: string,
+    amount: number,
+  ) => {
+    if (!household) return;
+
+    const { data, error } = await supabase
+      .from("monthly_incomes")
+      .upsert(
+        {
+          household_id: household.id,
+          profile_id: profileId,
+          month,
+          amount,
+        },
+        { onConflict: "household_id,profile_id,month" },
+      )
+      .select()
+      .single();
+
+    if (error || !data) {
+      alert("Error al guardar el sueldo: " + error?.message);
+      return;
+    }
+
+    const updatedItem: MonthlyIncome = {
+      id: data.id,
+      profileId: data.profile_id,
+      month: data.month,
+      amount: Number(data.amount),
+    };
+
+    setIncomes((prev) => {
+      const exists = prev.some(
+        (i) =>
+          i.profileId === updatedItem.profileId &&
+          i.month === updatedItem.month,
+      );
+      if (exists) {
+        return prev.map((i) =>
+          i.profileId === updatedItem.profileId && i.month === updatedItem.month
+            ? updatedItem
+            : i,
+        );
+      }
+      return [...prev, updatedItem];
+    });
+  };
+
+  const handleCopyPreviousMonth = async () => {
+    if (!household) return;
+    const prevMonth = getPreviousMonth(selectedMonth);
+    const prevIncomes = incomes.filter((i) => i.month === prevMonth);
+
+    for (const item of prevIncomes) {
+      await handleSaveIncome(item.profileId, selectedMonth, item.amount);
+    }
+  };
 
   const handleAddExpense = async (newExpenseData: Omit<Expense, "id">) => {
     if (!household) return;
@@ -235,6 +312,19 @@ export function App() {
 
       <main className="max-w-4xl mx-auto px-4 py-8">
         <BalanceCards summary={summary} />
+        <MonthlyBudgetCard
+          selectedMonth={selectedMonth}
+          members={members}
+          incomes={incomes}
+          totalSpent={summary.totalHouseholdSpent}
+          onSaveIncome={handleSaveIncome}
+          onCopyPreviousMonth={handleCopyPreviousMonth}
+        />
+        <CategoryBreakdown
+          expenses={monthlyExpenses}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+        />
         <ExpenseForm members={members} onAddExpense={handleAddExpense} />
         <ExpenseFilters
           selectedMonth={selectedMonth}
