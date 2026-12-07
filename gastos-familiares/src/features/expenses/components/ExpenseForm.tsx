@@ -22,6 +22,7 @@ export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
   );
   const [paidById, setPaidById] = useState(members[0]?.id ?? "");
   const [splitType, setSplitType] = useState<SplitType>("50_50");
+  const activePaidById = paidById || members[0]?.id || "";
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,13 +35,13 @@ export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
 
     if (splitType === "50_50") {
       const half = Math.round((numericAmount / 2) * 100) / 100;
-      const remainder = Math.round((numericAmount - half) * 100) / 100; // Evita perder 1 céntimo en impares
-      shares[members[0].id] = half;
-      shares[members[1].id] = remainder;
+      const remainder = Math.round((numericAmount - half) * 100) / 100;
+      if (members[0]) shares[members[0].id] = half;
+      if (members[1]) shares[members[1].id] = remainder;
     } else {
       // Individual: quien lo pagó asume el 100% del coste (no genera deuda)
       members.forEach((m) => {
-        shares[m.id] = m.id === paidById ? numericAmount : 0;
+        shares[m.id] = m.id === activePaidById ? numericAmount : 0;
       });
     }
 
@@ -49,7 +50,7 @@ export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
       amount: numericAmount,
       category,
       date,
-      paidById,
+      paidById: activePaidById,
       splitType,
       shares,
     });
@@ -137,7 +138,7 @@ export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
             Pagado por
           </label>
           <select
-            value={paidById}
+            value={activePaidById}
             onChange={(e) => setPaidById(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
