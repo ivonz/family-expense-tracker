@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PlusCircle } from "lucide-react";
+import { CATEGORY_OPTIONS } from "../../../lib/categories";
 import type {
   Category,
   Expense,
@@ -11,16 +12,6 @@ interface ExpenseFormProps {
   members: Member[];
   onAddExpense: (expense: Omit<Expense, "id">) => void;
 }
-
-const CATEGORIES: { value: Category; label: string }[] = [
-  { value: "supermercado", label: "Supermercado" },
-  { value: "hogar", label: "Hogar" },
-  { value: "facturas", label: "Facturas" },
-  { value: "ocio", label: "Ocio" },
-  { value: "transporte", label: "Transporte" },
-  { value: "salud", label: "Salud" },
-  { value: "otros", label: "Otros" },
-];
 
 export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
   const [title, setTitle] = useState("");
@@ -118,7 +109,7 @@ export function ExpenseForm({ members, onAddExpense }: ExpenseFormProps) {
             onChange={(e) => setCategory(e.target.value as Category)}
             className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
           >
-            {CATEGORIES.map((cat) => (
+            {CATEGORY_OPTIONS.map((cat) => (
               <option key={cat.value} value={cat.value}>
                 {cat.label}
               </option>

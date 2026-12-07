@@ -1,8 +1,8 @@
 import type { Expense, Member } from "../types/finance";
 
 export const MOCK_MEMBERS: Member[] = [
-  { id: "user_1", name: "Ivo" },
-  { id: "user_2", name: "Yaiza" },
+  { id: "user_1", name: "Tú" },
+  { id: "user_2", name: "Pareja" },
 ];
 
 export const MOCK_EXPENSES: Expense[] = [
@@ -45,5 +45,25 @@ export const MOCK_EXPENSES: Expense[] = [
     paidById: "user_2",
     splitType: "individual",
     shares: { user_1: 0, user_2: 25.0 },
+  },
+  {
+    id: "5",
+    title: "Compra grande noviembre",
+    amount: 135.2,
+    category: "supermercado",
+    date: "2026-11-22",
+    paidById: "user_2",
+    splitType: "50_50",
+    shares: { user_1: 67.6, user_2: 67.6 },
+  },
+  {
+    id: "6",
+    title: "Gasolina viaje",
+    amount: 60.0,
+    category: "transporte",
+    date: "2026-11-15",
+    paidById: "user_1",
+    splitType: "50_50",
+    shares: { user_1: 30.0, user_2: 30.0 },
   },
 ];
